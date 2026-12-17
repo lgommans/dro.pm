@@ -5,7 +5,7 @@
 	function allocate($code = false, $ApiVersion = 1) {
 		global $db;
 
-		if (strlen($code) > 250) {
+		if ( ! empty($code) && strlen($code) > 250) {
 			header('HTTP/1.1 400 Bad Request');
 			die('Requested short link is too long (the maximum is 250 characters)');
 		}
@@ -24,8 +24,19 @@
 				return [true, $code];
 			}
 			else {
-				// TODO why did this error trigger when pasting a custom link
-				$db->query("INSERT INTO shorts (`key`, `type`, `value`, `expires`, `secret`) VALUES('" . $db->escape_string($code) . "', -1, '', " . (time() + 900) . ", '" . $secret . "')") or die('Database error 81935: ' . $db->error);
+				$ip_dbescaped = $db->escape_string($_SERVER['REMOTE_ADDR']);
+				try {
+					$result = $db->query("INSERT INTO shorts (`key`, `type`, `value`, `expires`, `secret`, `ip`) VALUES('" . $db->escape_string($code) . "', -1, '', " . (time() + 900) . ", '" . $secret . "', '" . $ip_dbescaped . "')");
+				}
+				catch (mysqli_sql_exception $e) {
+					//if ($e->code == 1062) { does not work, all properties of this object are protected... string parsing it is.
+					if (strpos(strval($e), 'Duplicate entry') !== false) {
+						return [true, $code];
+					}
+					else {
+						throw $e;
+					}
+				}
 			}
 		}
 
@@ -43,8 +54,8 @@
 		if ($result->num_rows > 0) {
 			$result = $result->fetch_row();
 			if ($result[1] == 2) {
-				$result = $db->query('SELECT `data` FROM pastes WHERE `secret` = "' . $db->escape_string($secret) . '"') or die('Database error 95279');
-				if ($result->fetch_row()[0] == 'This link has already been downloaded.') {
+				$result = $db->query('SELECT `data` FROM pastes WHERE `secret` = "' . $db->escape_string($result[0]) . '"') or die('Database error 95279');
+				if ($result->num_rows > 0 && $result->fetch_row()[0] == 'This link has already been downloaded.') {
 					return 'semi';
 				}
 			}
@@ -54,8 +65,9 @@
 	}
 
 	function getAllowedCharset() {
-		return ['a','b','c','d','e','f','g','h','j','k','m','n','p','q','r','s','t','u','v','w','x','y','z','2','3','4','5','6','7','8','9']; // upon modifying the code below, be sure to update this value ;)
+		return ['a','b','c','d','e','f','g','h','j','k','m','n','p','q','r','s','t','u','v','w','x','y','z','2','3','4','5','6','7','8','9'];
 
+		/* Alternative code, but probably slower. (The values above may not be identical to what the below code generates anymore.)
 		$allowedCharSet = 'a-hj-km-np-z2-9';
 		$chars = array();
 		for ($i = 0; $i < strlen($allowedCharSet); $i += 3) {
@@ -64,6 +76,7 @@
 			}
 		}
 		return $chars;
+		*/
 	}
 
 	function getAllowedShorts() {
@@ -84,6 +97,16 @@
 				}
 			}
 		}
+		foreach ($chars as $char1) {
+			foreach ($chars as $char2) {
+				foreach ($chars as $char3) {
+					foreach ($chars as $char4) {
+						yield $char1 . $char2 . $char3 . $char4;
+					}
+				}
+			}
+		}
+		// at what point do we make this a recursive function? :D
 		yield false;
 	}
 
@@ -137,12 +160,20 @@
 			if ($code === false || $generator->valid() === false) {
 				error('No more short links available. This should not happen but we haven\'t implemented any limiting on usage yet, so if you read this that means we have work to do. Let me know at https://github.com/lgommans/dro.pm/issues', '503 Service Temporarily Unavailable', false);
 			}
-			$result = @$db->query("INSERT INTO shorts (`key`, `type`, `value`, `expires`, `secret`) VALUES('" . $code . "', -1, '', " . (time() + 180) . ", '" . $secret . "')");
-			if (!$result) { // duplicate key, most likely
-				foreach (range(0, mt_rand(1, 5)) as $useless) {
-					$generator->next();
+			$ip_dbescaped = $db->escape_string($_SERVER['REMOTE_ADDR']);
+			try {
+				$result = @$db->query("INSERT INTO shorts (`key`, `type`, `value`, `expires`, `secret`, `ip`) VALUES('" . $code . "', -1, '', " . (time() + 180) . ", '" . $secret . "', '" . $ip_dbescaped . "')");
+			}
+			catch (mysqli_sql_exception $e) {
+				if (strpos(strval($e), 'Duplicate entry') !== false) {
+					foreach (range(0, mt_rand(1, 5)) as $useless) {
+						$generator->next();
+					}
+					$code = $generator->current();
 				}
-				$code = $generator->current();
+				else {
+					throw $e;
+				}
 			}
 		}
 
@@ -302,7 +333,7 @@
 	function api_set($secret = false, $data = false, $expireAfterDownload = false, $noecho = false) {
 		global $db;
 		if ($secret === false) {
-			$secret = $_GET['secret'];
+			$secret = $_GET['secret'] ?? NULL;
 			if (!isset($secret) || strlen($secret) != 40) {
 				error('No secret included in request or token not 40 characters.');
 			}
@@ -316,7 +347,7 @@
 		}
 
 		if ($data === false) {
-			$data = $_POST['val'];
+			$data = $_POST['val'] ?? NULL;
 		}
 
 		if (empty($data)) {

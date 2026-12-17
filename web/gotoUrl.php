@@ -6,12 +6,12 @@ header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Pragma: no-cache');
 header('Expires: 0');
 
-if ($_SERVER['HTTP_USER_AGENT'] === 'TelegramBot (like TwitterBot)') {
+if (($_SERVER['HTTP_USER_AGENT'] ?? '') === 'TelegramBot (like TwitterBot)') {
 	header('HTTP/1.1 204 No Content For You My Cache Header Ignoring Friend');
 	exit;
 }
 
-list($status, $type, $data, $expireAfterDownload, $expires) = tryGet($_GET['shortcode'], true);
+@list($status, $type, $data, $expireAfterDownload, $expires) = tryGet($_GET['shortcode'], true);
 if ($expires !== null) {
 	if ($expires - time() < 120) {
 		$another = ($expires - time()) . ' seconds';

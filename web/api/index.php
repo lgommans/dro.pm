@@ -22,13 +22,13 @@
 
 	switch ($_GET['cmd']) {
 		case 'allocate':
-			die(json_encode(allocate($_GET['code'], $ApiVersion)));
+			die(json_encode(allocate($_GET['code'] ?? false, $ApiVersion)));
 
 		case 'set':
 			api_set();
 
 		case 'setExpireAfterDownload':
-			setExpireAfterDownload($_GET['secret'], $_GET['expireAfterDownload'] == 'false' ? '0' : '1');
+			setExpireAfterDownload($_GET['secret'] ?? NULL, ($_GET['expireAfterDownload'] ?? NULL) == 'false' ? '0' : '1');
 			die('1');
 
 		case 'check':
@@ -38,22 +38,22 @@
 			extend();
 
 		case 'move':
-			move($_GET['oldsecret'], $_GET['newsecret']);
+			move($_GET['oldsecret'] ?? NULL, $_GET['newsecret'] ?? NULL);
 			die('1');
 
 		case 'clear':
-			$secret = $db->escape_string($_GET['secret']);
+			$secret = $db->escape_string($_GET['secret'] ?? '');
 			clearUrl($secret);
 			die('1');
 
 		// TODO on second click, would be cool to show the smaller (=scannable from further away) aztec code using e.g. https://github.com/z38/metzli
 		case 'getqr':
-			if (strlen($_GET['code']) > 255) {
+			if (strlen($_GET['code'] ?? '') > 255) {
 				die('Code too long');
 			}
 			require('phpqrcode/qrlib.php');
 			// error correction L should be best in theory, but from quickly/subjective testing in practice, H seems better? Choose a middle ground... none of the options were clearly bad.
-			QRcode::png('https://dro.pm/' . $_GET['code'], false, 'M', 8, 2);
+			QRcode::png('https://dro.pm/' . ($_GET['code'] ?? ''), false, 'M', 8, 2);
 			exit;
 
 		default:
@@ -65,7 +65,7 @@
 	function check() {
 		$i = 0;
 		do {
-			list($status, $type, $data, $expires) = tryGet($_GET['val'], true);
+			@list($status, $type, $data, $expires) = tryGet($_GET['val'], true);
 			if ($status === true) {
 				die('1');
 			}
