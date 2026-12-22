@@ -10,6 +10,11 @@
 			die('Requested short link is too long (the maximum is 250 characters)');
 		}
 
+		if ( ! empty($code) && preg_match('/^[a-zA-Z0-9-]+$/', $code) !== 1) {
+			header('HTTP/1.1 400 Bad Request');
+			die('Invalid characters in requested code.');
+		}
+
 		$secret = substr(hash('sha256', openssl_random_pseudo_bytes(20)), 0, 40);
 		if (empty($code)) {
 			$code = getNewCode($secret);
