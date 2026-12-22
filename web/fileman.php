@@ -27,6 +27,7 @@
 			$retval = htmlspecialchars($secret) . ' dro.pm/' . htmlspecialchars($key);
 		}
 		else {
+			header('HTTP/1.1 400 Bad Request');
 			die('Missing required parameter.');
 		}
 	}
@@ -35,6 +36,7 @@
 
 		$key = $db->query('SELECT `key` FROM `shorts` WHERE `secret` = "' . $db->escape_string($secret) . '"') or die('Database error 3984');
 		if ($key->num_rows != 1) {
+			header('HTTP/1.1 404 Token Not Found');
 			die('Your link seems to have expired (secret token not found)');
 		}
 		$key = $key->fetch_row()[0];
@@ -51,5 +53,6 @@
 	$db->query('UPDATE `shorts` SET `expires` = ' . (time() + (18 * 3600)) . ', `type` = 2, `value` = "' . $data . '", expireAfterDownload = ' . $expireAfterDownload
 		. ' WHERE `secret` = "' . $db->escape_string($secret) . '"') or die('Database error 29348');
 
-	die($retval);
+	print($retval);
+	exit;
 

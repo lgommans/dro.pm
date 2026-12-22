@@ -166,8 +166,11 @@
 				error('No more short links available. This should not happen but we haven\'t implemented any limiting on usage yet, so if you read this that means we have work to do. Let me know at https://github.com/lgommans/dro.pm/issues', '503 Service Temporarily Unavailable', false);
 			}
 			$ip_dbescaped = $db->escape_string($_SERVER['REMOTE_ADDR']);
+			$code_dbescaped = $db->escape_string($code);
+			$secret_dbescaped = $db->escape_string($secret);
 			try {
-				$result = @$db->query("INSERT INTO shorts (`key`, `type`, `value`, `expires`, `secret`, `ip`) VALUES('" . $code . "', -1, '', " . (time() + 180) . ", '" . $secret . "', '" . $ip_dbescaped . "')");
+				$result = @$db->query("INSERT INTO shorts (`key`, `type`, `value`, `expires`, `secret`, `ip`)
+					VALUES('" . $code_dbescaped . "', -1, '', " . (time() + 180) . ", '" . $secret_dbescaped . "', '" . $ip_dbescaped . "')");
 			}
 			catch (mysqli_sql_exception $e) {
 				if (strpos(strval($e), 'Duplicate entry') !== false) {
@@ -225,7 +228,7 @@
 				return array(true, 1, $result[1], $result[2], $result[3]);
 
 			case 1:
-				$data = $db->query('SELECT `data` FROM pastes WHERE `secret` = "' . $result[1] . '"') or die('Database error 192483');
+				$data = $db->query('SELECT `data` FROM pastes WHERE `secret` = "' . $db->escape_string($result[1]) . '"') or die('Database error 192483');
 				if ($data->num_rows == 0) {
 					die("Error 165929");
 				}
@@ -294,10 +297,10 @@
 			error('This violates the definition of moving.');
 		}
 
-		$oldsecret = $db->escape_string($oldsecret);
-		$newsecret = $db->escape_string($newsecret);
+		$oldsecret_dbescaped = $db->escape_string($oldsecret);
+		$newsecret_dbescaped = $db->escape_string($newsecret);
 
-		$result = $db->query('SELECT `type` FROM `shorts` WHERE `secret` = "' . $oldsecret . '"') or die('Database error 585193');
+		$result = $db->query('SELECT `type` FROM `shorts` WHERE `secret` = "' . $oldsecret_dbescaped . '"') or die('Database error 585193');
 		if ($result->num_rows != 1) {
 			error('Old secret not found');
 		}
@@ -307,7 +310,7 @@
 			error("Can't move an empty link");
 		}
 
-		$result = $db->query('SELECT `type` FROM `shorts` WHERE `secret` = "' . $newsecret . '"') or die('Database error 995193');
+		$result = $db->query('SELECT `type` FROM `shorts` WHERE `secret` = "' . $newsecret_dbescaped . '"') or die('Database error 995193');
 		if ($result->num_rows != 1) {
 			error('New secret not found');
 		}
@@ -317,12 +320,12 @@
 		}
 
 		$db->query("UPDATE `shorts` SET
-			`type` = (SELECT `type` FROM `shorts` WHERE `secret` = '$oldsecret'),
-			`value` = (SELECT `value` FROM `shorts` WHERE `secret` = '$oldsecret'),
-			`expireAfterDownload` = (SELECT `expireAfterDownload` FROM `shorts` WHERE `secret` = '$oldsecret')
-			WHERE `secret` = '$newsecret'") or die('Database error 131324');
-		$db->query("UPDATE `shorts` SET `type` = -1, value = '' WHERE `secret` = '$oldsecret'") or die('Database error 173754');
-		$db->query("UPDATE `pastes` SET `secret` = '$newsecret' WHERE `secret` = '$oldsecret'") or die('Database error 848299'.$db->error);
+			`type` = (SELECT `type` FROM `shorts` WHERE `secret` = '$oldsecret_dbescaped'),
+			`value` = (SELECT `value` FROM `shorts` WHERE `secret` = '$oldsecret_dbescaped'),
+			`expireAfterDownload` = (SELECT `expireAfterDownload` FROM `shorts` WHERE `secret` = '$oldsecret_dbescaped')
+			WHERE `secret` = '$newsecret_dbescaped'") or die('Database error 131324');
+		$db->query("UPDATE `shorts` SET `type` = -1, value = '' WHERE `secret` = '$oldsecret_dbescaped'") or die('Database error 173754');
+		$db->query("UPDATE `pastes` SET `secret` = '$newsecret_dbescaped' WHERE `secret` = '$oldsecret_dbescaped'") or die('Database error 848299'.$db->error);
 	}
 
 	function setExpireAfterDownload($secret, $expireAfterDownload) {
@@ -404,7 +407,7 @@
 			. 'SET `value` = "' . $db->escape_string($data) . '", '
 				. '`expires` = ' . (time() + (3600 * 18)) . ', '
 				. '`type` = "' . $type . '", '
-				. '`expireAfterDownload` = ' . $expireAfterDownload . ' '
+				. '`expireAfterDownload` = "' . $db->escape_string($expireAfterDownload) . '" '
 			. 'WHERE secret = "' . $db->escape_string($secret) . '"')
 			or die("Database error 28943");
 

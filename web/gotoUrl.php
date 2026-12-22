@@ -81,6 +81,7 @@ if ($status !== false) {
 			header('Content-disposition: attachment; filename="text.txt"');
 		}
 
+		header('Content-Type: text/plain');
 		print($data);
 
 		exit;
@@ -89,7 +90,8 @@ if ($status !== false) {
 		$fpath = $data[0];
 		$fsize = filesize($fpath);
 		$original_fname = $data[1];
-		$escaped_original_fname = str_replace('"', '\\"', str_replace('\\', '\\\\', $original_fname));
+		// replace quotes and any escape characters to avoid header value injection; replace newlines to avoid passing multiple headers to header()
+		$escaped_original_fname = str_replace('"', '\\"', str_replace('\\', '\\\\', str_replace("\n", ' ', $original_fname)));
 
 		if (isset($_GET['meta'])) {
 			header('Content-type: text/plain');
